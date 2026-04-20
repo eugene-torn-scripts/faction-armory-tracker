@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Faction Armory Tracker
 // @namespace    https://github.com/eugene-torn-scripts/faction-armory-tracker
-// @version      0.3.1
+// @version      0.3.2
 // @description  Tracks per-member faction-armoury deposits and consumption by parsing /faction/news. Current members + ex-members, with per-category breakdown and week / month / custom ranges.
 // @author       lannav
 // @match        https://www.torn.com/*
@@ -37,7 +37,7 @@
     //  CONSTANTS & CONFIG
     // ════════════════════════════════════════════════════════════
 
-    const VERSION = "0.3.1";
+    const VERSION = "0.3.2";
 
     const API_BASE = "https://api.torn.com/v2";
     // Torn API rate limit is 100/min. 750 ms between calls gives ~80/min
@@ -970,12 +970,17 @@
                 const cat = this.resolveCategory(e, catalog);
                 if (excluded.has(cat)) continue;
 
-                const row = ensure(e.userId);
                 const dollars = this.dollarImpact(e, catalog, settings);
+                // Skip events with no $ impact (fills, pack opens, loans,
+                // returns, optional-consumption when off). They'd otherwise
+                // leave phantom 0-qty / $0 rows in the per-member breakdown
+                // and confuse readers who expect every row to mean something.
+                if (dollars === 0) continue;
 
+                const row = ensure(e.userId);
                 if (!row.byCategory[cat]) row.byCategory[cat] = { dep: 0, con: 0, items: {} };
                 const bucket = row.byCategory[cat];
-                const itemKey = e.itemId || "points";
+                const itemKey = e.itemId || e.itemName || "unknown";
                 if (!bucket.items[itemKey]) {
                     bucket.items[itemKey] = {
                         name: e.itemName || "Unknown", depQty: 0, conQty: 0, dep$: 0, con$: 0,
@@ -989,7 +994,7 @@
                     bucket.dep += dollars;
                     item.depQty += e.quantity;
                     item.dep$ += dollars;
-                } else if (dollars < 0) {
+                } else {
                     row.consumed += -dollars;
                     row.consumeCount += 1;
                     bucket.con += -dollars;
@@ -1019,8 +1024,8 @@
 #fat-tabs button{flex:0 0 auto;padding:10px 16px;background:none;border:0;color:#aaa;cursor:pointer;border-bottom:2px solid transparent;font-size:13px}
 #fat-tabs button.fat-active{color:#fff;border-bottom-color:#d68c3d}
 #fat-body{flex:1;overflow:auto;padding:12px 16px}
-#fat-body table{width:100%;border-collapse:collapse;font-size:12px}
-#fat-body th,#fat-body td{text-align:left;padding:6px 8px;border-bottom:1px solid #2a2a2a;white-space:nowrap}
+#fat-body table{width:100%;border-collapse:collapse;font-size:12px;color:#ddd}
+#fat-body th,#fat-body td{text-align:left;padding:6px 8px;border-bottom:1px solid #2a2a2a;white-space:nowrap;color:#ddd}
 #fat-body th{background:#222;color:#bbb;cursor:pointer;user-select:none;position:sticky;top:0}
 #fat-body tr.fat-left td{color:#888}
 #fat-body tr.fat-left td:first-child::after{content:" — left";color:#c66;font-size:10px}
